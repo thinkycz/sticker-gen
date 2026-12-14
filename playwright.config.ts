@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
     testDir: './tests/e2e',
+    snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
@@ -19,8 +20,25 @@ export default defineConfig({
     projects: [
         {
             name: 'chromium',
+            grepInvert: /touch journey/,
             use: { ...devices['Desktop Chrome'] },
         },
+        ...(['firefox', 'webkit'] as const).map((browserName) => ({
+            name: browserName,
+            use: { browserName },
+            grepInvert:
+                /exact A4|Letter stock|touch journey|PDF|visual baseline/,
+        })),
+        ...(['chromium', 'webkit'] as const).map((browserName) => ({
+            name: 'touch-' + browserName,
+            use: {
+                browserName,
+                viewport: { width: 390, height: 844 },
+                hasTouch: true,
+                isMobile: true,
+            },
+            grep: /mobile editor|touch journey/,
+        })),
     ],
     webServer: {
         command: 'node tests/e2e/support/server.mjs',

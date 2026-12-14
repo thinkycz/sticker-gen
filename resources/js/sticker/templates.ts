@@ -12,13 +12,13 @@ export function samples() {
         ({
             ...item('text', d.sheet),
             value,
-            y,
             size,
             color,
             weight,
             x: d.sheet.shape === 'circle' ? 8000 : 0,
             w: d.sheet.shape === 'circle' ? d.sheet.sw - 16000 : d.sheet.sw,
-            h: Math.round(size * 490),
+            h: Math.round(size * 530),
+            y: y - size * 20,
         }) as Item;
     const shape = (d: Design, fill: string): Item =>
         ({

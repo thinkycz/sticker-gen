@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
-import { substitute, type Row } from './batch';
+import { computed, inject } from 'vue';
+import { missingField, substitute, type Row } from './batch';
 import { links } from './library';
-import { barcode } from './barcode';
+import { barcode, barcodeCache } from './barcode';
 import type { Design } from './model';
 const props = defineProps<{ design: Design; fields?: Row }>();
+const cache = inject(barcodeCache, undefined);
 const sheet = computed(() => props.design.sheet);
 const art = computed(() =>
     props.design.elements
@@ -22,9 +23,9 @@ const art = computed(() =>
                         ? links.asset(e.asset)
                         : e.asset
                     : e.type === 'code'
-                      ? barcode(e, value)
+                      ? barcode(e, value, cache)
                       : '';
-            return { e, value, pt, lines, src };
+            return { e, pt, lines, src };
         }),
 );
 </script>
@@ -43,7 +44,7 @@ const art = computed(() =>
         xmlns="http://www.w3.org/2000/svg"
     >
         <g
-            v-for="{ e, pt, lines, src, value } in art"
+            v-for="{ e, pt, lines, src } in art"
             :key="e.id"
             :transform="
                 'translate(' +
@@ -58,7 +59,10 @@ const art = computed(() =>
                 e.h / 2 +
                 ')'
             "
-            :data-missing="/\{[^{}]+\}/.test(value) || undefined"
+            :data-missing="
+                ('value' in e && missingField(e.value, fields ?? {})) ||
+                undefined
+            "
         >
             <text
                 v-if="e.type === 'text'"

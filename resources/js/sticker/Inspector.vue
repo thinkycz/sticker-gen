@@ -122,7 +122,11 @@ const { t } = useI18n();
             </select>
         </template>
         <template v-else-if="e.type === 'code'"
-            ><select v-model="e.format" class="control" aria-label="Format">
+            ><select
+                v-model="e.format"
+                class="control"
+                :aria-label="t('sg.format')"
+            >
                 <option
                     v-for="(label, k) in {
                         code128: 'Code 128',

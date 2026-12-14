@@ -53,7 +53,7 @@ function start(
     e?: Item,
     mode: 'move' | 'size' | 'rotate' = 'move',
 ) {
-    if (!event.isPrimary) return;
+    if (!event.isPrimary || event.button > 1) return;
     const target = event.currentTarget as HTMLElement;
     const isPan = pan.value || event.button === 1;
     if (!isPan) {
@@ -96,7 +96,7 @@ function start(
         }
         const dx = mx / ratio.value,
             dy = my / ratio.value;
-        guides.value = snap.value;
+        guides.value = snap.value && !ev.altKey && mode === 'move';
         function align(v: number, n: number, max: number) {
             if (snap.value && !ev.altKey)
                 v =
@@ -199,7 +199,7 @@ function start(
                     <template v-if="selected.includes(e.id) && !e.locked">
                         <button
                             :aria-label="t('sg.angle')"
-                            class="absolute -top-8 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full border bg-white text-primary"
+                            class="absolute -top-8 left-1/2 grid size-6 pointer-coarse:size-8 pointer-coarse:-top-9 -translate-x-1/2 place-items-center rounded-full border bg-white text-primary"
                             @pointerdown.stop.prevent="
                                 start($event, e, 'rotate')
                             "
@@ -208,7 +208,7 @@ function start(
                         </button>
                         <button
                             :aria-label="t('sg.resize')"
-                            class="absolute -right-2 -bottom-2 size-4 cursor-nwse-resize rounded border-2 border-white bg-primary"
+                            class="absolute -right-2 -bottom-2 size-4 pointer-coarse:size-6 pointer-coarse:-bottom-3 pointer-coarse:-right-3 cursor-nwse-resize rounded border-2 border-white bg-primary"
                             @pointerdown.stop.prevent="start($event, e, 'size')"
                         ></button>
                     </template>
@@ -221,6 +221,7 @@ function start(
         >
             <button
                 class="tool"
+                :aria-pressed="pan"
                 :class="{ active: pan }"
                 :aria-label="t('sg.pan')"
                 @click="pan = !pan"
@@ -229,6 +230,7 @@ function start(
             </button>
             <button
                 class="tool"
+                :aria-pressed="snap"
                 :class="{ active: snap }"
                 :aria-label="t('sg.snap')"
                 @click="snap = !snap"

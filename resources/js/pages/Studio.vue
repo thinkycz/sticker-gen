@@ -29,6 +29,9 @@ import { useDocument } from '@/sticker/useDocument';
 import { clone, display, type Saved } from '@/sticker/model';
 import { variables, type Row } from '@/sticker/batch';
 import { links, request } from '@/sticker/library';
+function reload() {
+    window.location.reload();
+}
 function register() {
     location.assign('/register');
 }
@@ -61,11 +64,15 @@ const { selected, current, active, insert, remove, paste, align, order } =
 async function preview() {
     end();
     await save();
-    if (status.value === 'failed' || status.value === 'conflict') return;
+    if (!['local', 'saved'].includes(status.value) && status.value) return;
     printing.value = true;
     drawer.value = '';
 }
-async function recent() {
+function focusTrigger(event: MouseEvent) {
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+}
+async function recent(event: MouseEvent) {
+    focusTrigger(event);
     if (!identity.value) return;
     try {
         versions.value = await request<Saved[]>(
@@ -79,8 +86,15 @@ async function recent() {
 </script>
 <template>
     <AppLayout :title="doc.name" full-bleed>
-        <p v-if="!ready" class="m-auto">
+        <p v-if="!ready" class="m-auto max-w-sm text-center" role="status">
             {{ t('sg.' + (status || 'loading')) }}
+            <button
+                v-if="status === 'failed'"
+                class="action mt-3"
+                @click="reload"
+            >
+                {{ t('sg.retry') }}
+            </button>
         </p>
         <PrintView
             v-else-if="printing"
@@ -111,11 +125,19 @@ async function recent() {
                     role="status"
                     class="text-xs"
                     :class="
-                        ['failed', 'conflict'].includes(status)
+                        ['failed', 'conflict', 'expired'].includes(status)
                             ? 'text-red-700'
                             : 'text-slate-500'
                     "
                     >{{ status ? t('sg.' + status) : '' }}</span
+                >
+                <a
+                    v-if="status === 'expired'"
+                    class="minor"
+                    :href="links.login"
+                    target="_blank"
+                    rel="noopener"
+                    >{{ t('auth.login.title') }}</a
                 >
                 <button class="tool" :title="t('sg.undo')" @click="undo()">
                     <Undo2 :size="16" />
@@ -124,12 +146,24 @@ async function recent() {
                     <Redo2 :size="16" />
                 </button>
                 <div class="flex items-center gap-1.5 max-sm:w-full">
-                    <button class="minor max-sm:px-2" @click="dialog = 'sheet'">
+                    <button
+                        class="minor max-sm:px-2"
+                        @click="
+                            focusTrigger($event);
+                            dialog = 'sheet';
+                        "
+                    >
                         <Grid2x2 :size="16" /><span class="max-sm:sr-only">{{
                             t('sg.sheet')
                         }}</span>
                     </button>
-                    <button class="minor max-sm:px-2" @click="dialog = 'batch'">
+                    <button
+                        class="minor max-sm:px-2"
+                        @click="
+                            focusTrigger($event);
+                            dialog = 'batch';
+                        "
+                    >
                         <Table2 :size="16" /><span class="max-sm:sr-only">{{
                             t('sg.batch')
                         }}</span>
@@ -144,16 +178,20 @@ async function recent() {
                     </button>
                     <button class="minor" @click="save()">
                         <Save :size="16" /><span class="max-sm:sr-only">{{
-                            t('sg.save')
+                            ['failed', 'expired'].includes(status)
+                                ? t('sg.retry')
+                                : t('sg.save')
                         }}</span>
                     </button>
                     <button
                         v-if="user"
-                        class="tool"
+                        :class="status === 'conflict' ? 'action' : 'tool'"
                         :title="t('sg.copy')"
                         @click="save(true)"
                     >
-                        <Copy :size="16" />
+                        <Copy :size="16" /><span v-if="status === 'conflict'">{{
+                            t('sg.copy')
+                        }}</span>
                     </button>
                     <button class="action max-sm:ml-auto" @click="preview">
                         <Printer :size="16" /><span class="max-sm:sr-only">{{

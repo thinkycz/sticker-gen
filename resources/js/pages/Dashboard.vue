@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, onMounted, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { Star, Plus, Search } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
@@ -14,8 +14,7 @@ import { showErrorToast } from '@/composables/useClientToast';
 import { draft, links, library } from '@/sticker/library';
 import { clone, type Saved } from '@/sticker/model';
 import { samples } from '@/sticker/templates';
-import Artwork from '@/sticker/Artwork.vue';
-import { variables } from '@/sticker/batch';
+import Thumbnail from '@/sticker/Thumbnail.vue';
 const props = withDefaults(
     defineProps<{
         section?:
@@ -35,31 +34,55 @@ const { user } = useSharedProps(),
 const presets = props.section === 'presets',
     legal = props.section.includes('-'),
     store = library(presets ? 'presets' : 'designs');
+const examples = samples();
 const rows = ref<Saved[]>([]),
     search = ref(''),
     starred = ref(false),
     guest = ref(false),
     busy = ref(false);
-const filtered = computed(() =>
-    rows.value.filter(
-        ({ document: d }) =>
-            (props.section !== 'templates' || d.template) &&
-            (!starred.value || d.favourite) &&
-            d.name.toLowerCase().includes(search.value.toLowerCase()),
-    ),
-);
-async function load() {
-    if (user.value && !legal) rows.value = await store.list();
-}
-onMounted(async () => {
+const more = ref(false),
+    failed = ref(false);
+let generation = 0,
+    current = 0;
+async function load(append = false) {
+    if (!user.value || legal) return;
+    const token = ++generation;
+    busy.value = true;
+    failed.value = false;
+    const page = append ? current + 1 : 1;
     try {
-        busy.value = true;
-        await load();
-        guest.value = !!(await draft());
+        const result = await store.page(
+            page,
+            search.value.trim(),
+            starred.value,
+            props.section === 'templates',
+        );
+        if (token !== generation) return;
+        current = page;
+        rows.value = append ? [...rows.value, ...result.items] : result.items;
+        more.value = result.more;
     } catch {
-        showErrorToast(t('sg.failed'));
+        if (token === generation) failed.value = true;
     } finally {
-        busy.value = false;
+        if (token === generation) busy.value = false;
+    }
+}
+watch([search, starred], (_, __, cleanup) => {
+    generation++;
+    busy.value = true;
+    rows.value = [];
+    more.value = false;
+    const timer = setTimeout(() => void load(), 180);
+    cleanup(() => clearTimeout(timer));
+});
+onMounted(async () => {
+    void load();
+    if (user.value && !legal) {
+        try {
+            guest.value = !!(await draft());
+        } catch {
+            showErrorToast(t('sg.failed'));
+        }
     }
 });
 async function action(row: Saved, op: string) {
@@ -118,7 +141,7 @@ const title = computed(() => t('sg.' + props.section));
                     class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
                 >
                     <Link
-                        v-for="(d, i) in samples()"
+                        v-for="(d, i) in examples"
                         :key="i"
                         :href="
                             '/studio?' +
@@ -130,36 +153,11 @@ const title = computed(() => t('sg.' + props.section));
                         ><div
                             class="flex h-36 items-center justify-center rounded-xl bg-slate-50"
                         >
-                            <div
-                                v-if="!presets"
-                                class="h-24 max-w-[85%]"
-                                :style="{
-                                    aspectRatio: d.sheet.sw / d.sheet.sh,
-                                }"
-                            >
-                                <Artwork
-                                    :design="d"
-                                    :fields="variables(d, {}, 0, 0)"
-                                />
-                            </div>
-                            <div
-                                v-else
-                                class="grid h-32 aspect-[210/297] gap-0.5 border bg-white p-2"
-                                :style="{
-                                    gridTemplateColumns:
-                                        'repeat(' + d.sheet.cols + ',1fr)',
-                                }"
-                            >
-                                <span
-                                    v-for="n in d.sheet.cols * d.sheet.rows"
-                                    :key="n"
-                                    class="bg-teal-100"
-                                    :class="{
-                                        'rounded-full':
-                                            d.sheet.shape === 'circle',
-                                    }"
-                                />
-                            </div>
+                            <Thumbnail
+                                :design="d"
+                                :preset="presets"
+                                :height="presets ? 8 : 6"
+                            />
                         </div>
                         <b>{{
                             presets ? d.name.split('•')[1] : d.name
@@ -173,6 +171,8 @@ const title = computed(() => t('sg.' + props.section));
                                 class="absolute top-3 left-3 text-slate-400"
                                 :size="16" /><input
                                 v-model="search"
+                                maxlength="120"
+                                :aria-label="t('sg.search')"
                                 class="control pl-9"
                                 type="search"
                                 :placeholder="t('sg.search')"
@@ -180,15 +180,24 @@ const title = computed(() => t('sg.' + props.section));
                         <button
                             v-if="!presets"
                             class="minor"
+                            :aria-pressed="starred"
                             :class="{ active: starred }"
                             @click="starred = !starred"
                         >
                             <Star :size="16" />{{ t('sg.favourite') }}
                         </button>
                     </div>
-                    <p v-if="busy">{{ t('sg.loading') }}</p>
+                    <div v-if="failed" role="alert">
+                        {{ t('sg.failed') }}
+                        <button class="minor" @click="load()">
+                            {{ t('sg.retry') }}
+                        </button>
+                    </div>
+                    <p v-else-if="busy && !rows.length" role="status">
+                        {{ t('sg.loading') }}
+                    </p>
                     <EmptyState
-                        v-else-if="!filtered.length"
+                        v-else-if="!rows.length"
                         :title="t('sg.empty')"
                         icon="inbox"
                     />
@@ -196,11 +205,7 @@ const title = computed(() => t('sg.' + props.section));
                         v-else
                         class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
                     >
-                        <Card
-                            v-for="row in filtered"
-                            :key="row.id"
-                            class="!p-4"
-                        >
+                        <Card v-for="row in rows" :key="row.id" class="!p-4">
                             <Link
                                 :href="
                                     presets
@@ -210,29 +215,13 @@ const title = computed(() => t('sg.' + props.section));
                                 class="block"
                             >
                                 <div
-                                    v-if="!presets"
                                     class="studio-dots flex h-44 items-center justify-center rounded-xl bg-slate-100"
                                 >
-                                    <div
-                                        class="max-h-32 w-[80%] drop-shadow-sm"
-                                        :style="{
-                                            aspectRatio:
-                                                row.document.sheet.sw /
-                                                row.document.sheet.sh,
-                                        }"
-                                    >
-                                        <Artwork
-                                            :design="row.document"
-                                            :fields="
-                                                variables(
-                                                    row.document,
-                                                    {},
-                                                    0,
-                                                    0,
-                                                )
-                                            "
-                                        />
-                                    </div>
+                                    <Thumbnail
+                                        :design="row.document"
+                                        :preset="presets"
+                                        :height="8"
+                                    />
                                 </div>
                                 <h2 class="heading mt-3 truncate">
                                     {{ row.document.name }}
@@ -294,7 +283,15 @@ const title = computed(() => t('sg.' + props.section));
                                 >
                             </div></Card
                         >
-                    </div></template
+                    </div>
+                    <button
+                        v-if="more && !failed"
+                        :disabled="busy"
+                        class="minor mx-auto"
+                        @click="load(true)"
+                    >
+                        {{ t(busy ? 'sg.loading' : 'sg.more') }}
+                    </button></template
                 >
             </template>
         </div></AppLayout

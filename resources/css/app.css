@@ -129,3 +129,12 @@ input {
         animation: none !important;
     }
 }
+@media (pointer: coarse) {
+    .tool,
+    .minor,
+    .action,
+    .navlink {
+        min-height: 40px;
+        min-width: 40px;
+    }
+}

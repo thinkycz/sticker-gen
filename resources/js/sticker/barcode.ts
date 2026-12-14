@@ -7,8 +7,18 @@ import {
     drawingSVG,
 } from 'bwip-js/generic';
 const writers = { code128, ean13, ean8, upca, qrcode };
+import type { InjectionKey } from 'vue';
+export const barcodeCache: InjectionKey<Map<string, string>> = Symbol(
+    'print-barcode-cache',
+);
 import type { Item } from './model';
-export function barcode(e: Extract<Item, { type: 'code' }>, text: string) {
+export function barcode(
+    e: Extract<Item, { type: 'code' }>,
+    text: string,
+    cache?: Map<string, string>,
+) {
+    const key = e.format + ':' + e.caption + ':' + text;
+    if (cache?.has(key)) return cache.get(key)!;
     try {
         if (!text || text.length > 1000) return '';
         const svg = writers[e.format](
@@ -23,7 +33,10 @@ export function barcode(e: Extract<Item, { type: 'code' }>, text: string) {
             },
             drawingSVG(),
         );
-        return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        const source =
+            'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        if (cache && cache.size < 128) cache.set(key, source);
+        return source;
     } catch {
         return '';
     }

@@ -10,11 +10,11 @@ import {
     free,
     maximum,
     valid,
-    slot,
     papers,
     outside,
     type Design,
 } from './model';
+import SheetPreview from './SheetPreview.vue';
 import { library } from './library';
 import { useSharedProps } from '@/composables/useSharedProps';
 import { showErrorToast, showSuccessToast } from '@/composables/useClientToast';
@@ -149,35 +149,11 @@ function apply() {
         </div>
         <div class="flex flex-col gap-3 text-sm">
             <template v-if="valid(s)"
-                ><svg
-                    :viewBox="'0 0 ' + s.w + ' ' + s.h"
-                    class="mx-auto max-h-80 max-w-full border bg-white shadow-sm"
-                >
-                    <rect
-                        :x="s.left"
-                        :y="s.top"
-                        :width="s.w - s.left - s.right"
-                        :height="s.h - s.top - s.bottom"
-                        fill="#f1f5f9"
-                    />
-                    <rect
-                        v-for="i in s.rows * s.cols"
-                        :key="i"
-                        v-bind="slot(s, i - 1)"
-                        :width="s.sw"
-                        :height="s.sh"
-                        :rx="
-                            s.shape === 'circle'
-                                ? s.sw / 2
-                                : s.shape === 'round'
-                                  ? s.sh * 0.15
-                                  : 0
-                        "
-                        fill="#ccfbf1"
-                        stroke="#0f766e"
-                        stroke-width="250"
-                    />
-                </svg>
+                ><SheetPreview
+                    :s="s"
+                    class="mx-auto"
+                    :style="{ width: 'min(100%, ' + (20 * s.w) / s.h + 'rem)' }"
+                />
                 <b>{{ s.rows * s.cols }} {{ t('sg.labels') }}</b>
                 <p>
                     {{ t('sg.unused') }}
@@ -189,7 +165,9 @@ function apply() {
                     {{ s.unit }}
                 </p></template
             >
-            <p v-else class="text-red-700">{{ t('sg.invalidGrid') }}</p>
+            <p v-else role="alert" class="text-red-700">
+                {{ t('sg.invalidGrid') }}
+            </p>
             <label v-if="user" class="field mt-auto"
                 >{{ t('sg.presetName')
                 }}<input v-model="title" class="control" maxlength="120"

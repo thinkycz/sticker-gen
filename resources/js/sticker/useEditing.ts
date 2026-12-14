@@ -43,7 +43,7 @@ export function useEditing(
     }
     function order(offset: number) {
         const e = current.value;
-        if (!e) return;
+        if (!e || e.locked) return;
         const list = doc.value.elements,
             i = list.indexOf(e);
         change(() => {
@@ -73,15 +73,20 @@ export function useEditing(
         });
     }
     function hotkey(e: KeyboardEvent) {
-        if (
-            !enabled.value ||
-            (e.target as HTMLElement).closest('input,textarea,select')
-        )
+        if (!enabled.value || e.isComposing) return;
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            void save();
             return;
+        }
+        if (e.key === 'Escape' && drawer.value) {
+            drawer.value = '';
+            return;
+        }
+        if ((e.target as HTMLElement).closest('input,textarea,select')) return;
         const cmd = e.metaKey || e.ctrlKey,
             k = e.key.toLowerCase();
         if (cmd && k === 'z') undo(e.shiftKey);
-        else if (cmd && k === 's') void save();
         else if (cmd && k === 'c') clipboard = clone(active.value);
         else if (cmd && k === 'v') paste(clipboard);
         else if (cmd && k === 'd') paste(active.value);

@@ -64,11 +64,13 @@ async function pick(event: Event) {
         )
             throw Error();
         const img = await createImageBitmap(f);
-        if (img.width > 4096 || img.height > 4096) throw Error();
+        const tooLarge = img.width > 4096 || img.height > 4096;
         img.close();
+        if (tooLarge) throw Error();
         if (user.value) add('image', await upload(f));
         else {
             const reader = new FileReader();
+            reader.onerror = () => showErrorToast(t('sg.imageError'));
             reader.onload = () => add('image', String(reader.result));
             reader.readAsDataURL(f);
         }
@@ -120,14 +122,16 @@ async function pick(event: Event) {
                     {{ 'value' in e ? e.value : t('sg.' + e.type) }}
                 </button>
                 <button
-                    class="p-1"
+                    class="min-h-6 min-w-6 p-1 pointer-coarse:size-8"
+                    :aria-pressed="e.locked"
                     :title="t('sg.lock')"
                     @click="emit('toggle', e, 'locked')"
                 >
                     <component :is="e.locked ? Lock : Unlock" :size="14" />
                 </button>
                 <button
-                    class="p-1"
+                    class="min-h-6 min-w-6 p-1 pointer-coarse:size-8"
+                    :aria-pressed="e.hidden"
                     :title="t('sg.hide')"
                     @click="emit('toggle', e, 'hidden')"
                 >

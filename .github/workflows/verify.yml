@@ -1,0 +1,69 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: sticker_gen_ci
+          MYSQL_USER: sticker_ci
+          MYSQL_PASSWORD: disposable
+          MYSQL_ROOT_PASSWORD: disposable-root
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      APP_ENV: production
+      APP_URL: https://sticker.example.test
+      APP_NAME: Sticker Gen
+      DB_CONNECTION: mysql
+      DB_DATABASE: sticker_gen_ci
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: sticker_ci
+      DB_PASSWORD: disposable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, pdo_mysql, pdo_sqlite, bcmath, zip
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Configure disposable database and signing key
+        run: |
+          echo "DB_PORT=${{ job.services.mysql.ports[3306] }}" >> "$GITHUB_ENV"
+          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: composer install --prefer-dist --no-interaction
+      - run: npm ci --include=dev
+      - run: make check
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: make e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-diagnostics
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Verify the production build on MySQL
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction
+          php artisan migrate --force
+          php artisan optimize
+          php tests/mysql.php

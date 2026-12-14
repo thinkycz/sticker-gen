@@ -34,6 +34,7 @@ export function useDocument(record?: Saved | null) {
         last = '',
         inFlight: Promise<void> | undefined;
     let disposed = false;
+    let claimed: Design | undefined;
     function start() {
         before ??= clone(doc.value);
     }
@@ -41,7 +42,6 @@ export function useDocument(record?: Saved | null) {
         if (before && JSON.stringify(doc.value) !== JSON.stringify(before))
             stack.push(before);
         before = undefined;
-        schedule();
     }
     function change(fn: () => void) {
         start();
@@ -57,7 +57,7 @@ export function useDocument(record?: Saved | null) {
     }
     function schedule() {
         clearTimeout(timer);
-        if (disposed) return;
+        if (disposed || ['conflict', 'expired'].includes(status.value)) return;
         if (!dirty()) {
             if (status.value === 'pending')
                 status.value = user.value ? 'saved' : 'local';
@@ -69,6 +69,7 @@ export function useDocument(record?: Saved | null) {
     watch(doc, schedule, { deep: true });
     async function persist(copy: boolean) {
         const snapshot = clone(doc.value);
+        const originalName = snapshot.name;
         if (copy)
             snapshot.name = snapshot.name.slice(0, 100) + ' · ' + t('sg.copy');
         status.value = 'saving';
@@ -80,7 +81,8 @@ export function useDocument(record?: Saved | null) {
                 );
                 if (disposed) return;
                 identity.value = key;
-                if (copy) doc.value.name = snapshot.name;
+                if (copy && doc.value.name === originalName)
+                    doc.value.name = snapshot.name;
                 router.replace({
                     url: links.open(key.id),
                     preserveState: true,
@@ -93,16 +95,24 @@ export function useDocument(record?: Saved | null) {
             last = JSON.stringify(snapshot);
             status.value = user.value ? 'saved' : 'local';
             if (dirty()) schedule();
+            if (claimed && identity.value) {
+                const completed = claimed;
+                claimed = undefined;
+                await discard(completed).catch(() =>
+                    showErrorToast(t('sg.cleanup')),
+                );
+            }
         } catch (e) {
             status.value = e instanceof Error ? e.message : 'failed';
-            if (status.value !== 'conflict') status.value = 'failed';
-            showErrorToast(t('sg.' + status.value));
+            if (!['conflict', 'expired'].includes(status.value))
+                status.value = 'failed';
         }
     }
     async function save(copy = false) {
         clearTimeout(timer);
         while (inFlight) await inFlight;
-        if (!ready.value || (!copy && !dirty() && identity.value)) return;
+        if (disposed || !ready.value || (!copy && !dirty() && identity.value))
+            return;
         inFlight = persist(copy);
         await inFlight;
         inFlight = undefined;
@@ -144,13 +154,19 @@ export function useDocument(record?: Saved | null) {
                     doc.value = example;
                     if (params.has('preset')) doc.value.elements = [];
                 } else if (params.has('layout') && user.value) {
-                    const preset = (await library('presets').list()).find(
-                        (row) => row.id === Number(params.get('layout')),
+                    const preset = await library('presets').find(
+                        Number(params.get('layout')),
                     );
-                    if (preset) doc.value = clone(preset.document);
-                } else if (cached && params.has('claim') && user.value)
+                    if (!preset) throw Error('missing');
+                    doc.value = clone(preset.document);
+                } else if (params.has('claim') && user.value) {
+                    if (!cached) {
+                        router.visit(links.designs, { replace: true });
+                        return;
+                    }
+                    claimed = cached;
                     doc.value = await cloudCopy(cached);
-                else if (!user.value && !params.has('new') && cached)
+                } else if (!user.value && !params.has('new') && cached)
                     doc.value = cached;
             }
             last = JSON.stringify(doc.value);
@@ -158,13 +174,12 @@ export function useDocument(record?: Saved | null) {
             if (!record && (params.has('claim') || !user.value)) {
                 last = '';
                 await save();
-                if (identity.value && params.has('claim')) await discard();
+
                 if (!user.value && params.size)
                     router.replace({ url: links.draft, preserveState: true });
             }
         } catch {
             status.value = 'failed';
-            showErrorToast(t('sg.failed'));
         }
     });
     return { doc, identity, status, ready, start, end, change, undo, save };

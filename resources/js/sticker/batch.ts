@@ -6,6 +6,7 @@ export function parse(input: string) {
         input.replace(/^\uFEFF/, ''),
         { skipEmptyLines: 'greedy', delimitersToGuess: [',', ';', '\t', '|'] },
     );
+    if (data.length > 5001) throw Error('tooMany');
     const fields = (data.shift() ?? []).map((v) => v.trim());
     if (
         errors.some((e) => e.code !== 'UndetectableDelimiter') ||
@@ -29,6 +30,11 @@ export function parse(input: string) {
             ) as Row;
         }),
     };
+}
+export function missingField(template: string, fields: Row) {
+    return Array.from(template.matchAll(/\{([^{}]+)\}/g)).some(
+        ([, key]) => !Object.prototype.hasOwnProperty.call(fields, key!),
+    );
 }
 export function substitute(value: string, fields: Row) {
     return value.replace(/\{([^{}]+)\}/g, (token, key: string) =>
@@ -63,6 +69,8 @@ export function paginate(
     let pos = 0,
         index = 0;
     for (const row of rows.length ? rows : [{} as Row]) {
+        if (column && !/^\d+$/.test(row[column]?.trim() ?? ''))
+            throw Error('quantity');
         const n = column ? Number(row[column]) : quantity;
         if (!Number.isInteger(n) || n < 1 || n + index > 5000)
             throw Error('quantity');

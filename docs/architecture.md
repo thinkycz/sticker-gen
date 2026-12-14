@@ -33,3 +33,11 @@ The renderer uses a physical SVG viewBox. A single slot function computes absolu
 One guest draft including image data is stored in IndexedDB. Claiming it uploads the images and persists a document with private asset IDs. The local draft is cleared after a successful claim. CSV parsing, row mapping, expansion, preview and printing are client-side only. Spreadsheet records are separate from the design, undo history, Inertia props and IndexedDB. Never persist rendered batch previews.
 
 Each design supports 100 elements and each sheet supports 500 positions. A print job supports up to 5,000 labels and 250 pages. Raster uploads are limited to PNG, JPEG or WebP, 2 MiB and 4,096 pixels on either side.
+
+## Library reads and recovery
+
+The dashboard requests `GET /library/{kind}?page=1` with optional `search`, `starred` and `templates` filters. Page numbers start at 1. The response contains up to 24 `items` in descending modification and ID order and a `more` flag. Filters apply before pagination. A request without `page` retains the original array response. The optional `id` filter loads a specific preset. Every query is owner-scoped.
+
+Save attempts are serialized. A stale revision pauses autosave and offers **Save a copy**. HTTP 401 and 419 pause autosave so the user can reauthenticate in a separate tab and retry. A successful account conversion clears only the local draft that was claimed, using an atomic IndexedDB comparison. Uploaded image references are reused when the same local image appears several times in one conversion.
+
+Print preview owns a bounded cache of up to 128 barcode sources. It is discarded when the preview unmounts. Image preflight decodes at most eight unique sources at a time. Spreadsheet-derived content stays in memory. Document and database formats remain unchanged.

@@ -144,9 +144,11 @@ export function free(s: Sheet) {
 }
 export function valid(s: Sheet) {
     return (
-        [s.w, s.h, s.sw, s.sh].every((v) => v >= 100 && v <= 2000000) &&
+        [s.w, s.h, s.sw, s.sh].every(
+            (v) => Number.isInteger(v) && v >= 100 && v <= 2000000,
+        ) &&
         [s.left, s.right, s.top, s.bottom, s.gx, s.gy, ...free(s)].every(
-            (v) => v >= 0,
+            (v) => Number.isInteger(v) && v >= 0 && v <= 2000000,
         ) &&
         [s.cols, s.rows].every(
             (n) => Number.isInteger(n) && n >= 1 && n <= 100,

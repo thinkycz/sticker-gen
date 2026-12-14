@@ -243,3 +243,148 @@ test('Letter stock keeps its pitch and offset when zooming or printing calibrati
         page.locator('.paper').getByText('+', { exact: true }),
     ).toHaveCount(21);
 });
+
+test('CSV file import stays out of history and IndexedDB across a 5000 label job', async ({
+    page,
+}) => {
+    test.setTimeout(60000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const marker = 'PRIVATE_CSV_MARKER';
+    let leaked = false;
+    page.on('request', (req) => {
+        if ((req.url() + (req.postData() ?? '')).includes(marker))
+            leaked = true;
+    });
+    page.on('console', (msg) => {
+        if (msg.text().includes(marker)) leaked = true;
+    });
+    await page.goto('/studio');
+    await button(page, 'Text');
+    await page.getByLabel('Content', { exact: true }).fill('{sku}');
+    await button(page, 'Batch data');
+    const csv =
+        'sku;name\n' +
+        Array.from(
+            { length: 5000 },
+            (_, i) => String(i).padStart(6, '0') + ';"' + marker + ';Čaj"',
+        ).join('\n');
+    await page
+        .getByRole('dialog')
+        .locator('input[type=file]')
+        .setInputFiles({
+            name: 'labels.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from(csv),
+        });
+    await button(page, 'Apply');
+    await button(page, 'Preview');
+    const slots = page.locator('[data-slot]');
+    await expect(slots).toHaveCount(5000, { timeout: 15000 });
+    await expect(slots.last()).toHaveText('004999');
+    await expect(page.locator('.paper')).toHaveCount(209);
+    await page.getByLabel('End page').fill('0');
+    await expect(
+        page.getByRole('button', { name: 'Print', exact: true }),
+    ).toBeDisabled();
+    await page.getByLabel('End page').fill('2');
+    await page.getByLabel('First page').fill('2');
+    await page.getByLabel('Copies', { exact: true }).fill('2');
+    await expect(slots).toHaveCount(48);
+    await expect(slots.first()).toHaveText('000024');
+    await expect(slots.last()).toHaveText('000047');
+    const stored = await page.evaluate(async () => {
+        const values = await new Promise<unknown[]>((resolve, reject) => {
+            const db = indexedDB.open('keyval-store');
+            db.onsuccess = () => {
+                const items = db.result
+                    .transaction('keyval')
+                    .objectStore('keyval')
+                    .getAll();
+                items.onsuccess = () => {
+                    resolve(items.result);
+                    db.result.close();
+                };
+                items.onerror = () => reject(items.error);
+            };
+            db.onerror = () => reject(db.error);
+        });
+        return JSON.stringify([
+            values,
+            localStorage,
+            sessionStorage,
+            history.state,
+            location.href,
+        ]);
+    });
+    expect(stored).toContain('{sku}');
+    expect(stored).not.toContain(marker);
+    expect(stored).not.toContain('004999');
+    expect(leaked).toBe(false);
+});
+test('pointer handles, lock and history preserve geometry at actual size', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/studio');
+    await button(page, 'Box');
+    await page.getByTitle('100%').click();
+    const item = page.locator('[data-item]');
+    const before = (await item.boundingBox())!;
+    async function drag(name: string, x: number, y: number) {
+        const handle = (await page
+            .getByRole('button', { name, exact: true })
+            .first()
+            .boundingBox())!;
+        const cx = handle.x + handle.width / 2,
+            cy = handle.y + handle.height / 2;
+        await page.mouse.move(cx, cy);
+        await page.mouse.down();
+        await page.mouse.move(cx + x, cy + y, { steps: 5 });
+        await page.mouse.up();
+    }
+    await drag('Resize', 12, 6);
+    expect((await item.boundingBox())!.width).toBeCloseTo(before.width + 12, 0);
+    await page.keyboard.press('Control+z');
+    expect((await item.boundingBox())!.width).toBeCloseTo(before.width, 0);
+    await drag('Rotation', 36, 10);
+    expect((await item.boundingBox())!.height).toBeGreaterThan(before.height);
+    await page.keyboard.press('Control+z');
+    await button(page, 'Lock layer');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Delete');
+    expect((await item.boundingBox())!.x).toBeCloseTo(before.x, 0);
+    await button(page, 'Hide layer');
+    await expect(item).toHaveCount(0);
+    await button(page, 'Hide layer');
+    await expect(item).toHaveCount(1);
+});
+
+test('tablet retains manual dimensions and rejects overflowing sheet changes on cancel', async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.goto('/studio?sample=0');
+    await button(page, 'Sheet');
+    const label = page.getByLabel('Label width', { exact: true });
+    await label.fill('20');
+    const apply = page.getByRole('button', { name: 'Apply', exact: true });
+    const warning = page.waitForEvent('dialog');
+    const click = apply.click();
+    const dialog = await warning;
+    expect(dialog.message()).toContain('clipped');
+    await dialog.dismiss();
+    await click;
+    await expect(apply).toBeVisible();
+    await page.keyboard.press('Escape');
+    await button(page, 'Sheet');
+    await expect(label).toHaveValue('60');
+    await page.getByLabel('Units').selectOption('in');
+    await page.getByLabel('Units').selectOption('mm');
+    await expect(label).toHaveValue('60');
+    await apply.click();
+    await button(page, 'Preview');
+    await expect(page.locator('.paper')).toHaveCount(1);
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(820);
+});

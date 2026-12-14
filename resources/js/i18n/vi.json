@@ -200,6 +200,11 @@
         "firstPage": "Trang đầu",
         "presetName": "Tên mẫu trang",
         "pages": "Trang",
-        "total": "Số nhãn"
+        "total": "Số nhãn",
+        "retry": "Thử lại",
+        "cleanup": "Đã lưu vào tài khoản. Không thể xóa bản nháp trên thiết bị.",
+        "more": "Xem thêm",
+        "format": "Định dạng",
+        "expired": "Phiên đã hết hạn. Hãy đăng nhập lại vào cùng tài khoản ở thẻ mới rồi thử lại."
     }
 }

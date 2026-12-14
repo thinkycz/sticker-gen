@@ -200,6 +200,11 @@
         "firstPage": "První strana",
         "presetName": "Název rozložení",
         "pages": "Strany",
-        "total": "Štítky"
+        "total": "Štítky",
+        "retry": "Zkusit znovu",
+        "cleanup": "Uloženo do účtu. Místní koncept se nepodařilo odstranit.",
+        "more": "Zobrazit další",
+        "format": "Formát",
+        "expired": "Relace vypršela. Na nové kartě se přihlaste ke stejnému účtu a zkuste to znovu."
     }
 }

@@ -20,7 +20,9 @@ function read() {
         rows.value = result.rows;
     } catch (e) {
         error.value =
-            t('sg.invalidData') +
+            (e instanceof Error && e.message === 'tooMany'
+                ? t('sg.limit')
+                : t('sg.invalidData')) +
             ' ' +
             (e instanceof Error && Number(e.message) ? e.message : '');
     }
@@ -28,8 +30,13 @@ function read() {
 async function file(event: Event) {
     const f = (event.target as HTMLInputElement).files?.[0];
     if (f) {
-        raw.value = await f.text();
-        read();
+        try {
+            raw.value = await f.text();
+            read();
+        } catch {
+            rows.value = [];
+            error.value = t('sg.invalidData');
+        }
     }
 }
 function apply() {
@@ -62,10 +69,12 @@ function apply() {
         <input
             class="control"
             type="file"
+            :aria-label="t('sg.batch')"
             accept=".csv,.tsv,.txt"
             @change="file"
         />
         <textarea
+            :aria-label="t('sg.paste')"
             v-model="raw"
             class="control font-mono"
             rows="5"

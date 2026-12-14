@@ -39,15 +39,36 @@ final class StudioController
     /**
      * List private resources in descending modification order.
      */
-    public function index(string $kind): JsonResponse
+    public function index(Request $request, string $kind): JsonResponse
     {
-        return new JsonResponse(
-            LibraryPolicy::documents($kind)
-                ->latest('updated_at')
-                ->orderByDesc('id')
-                ->get()
-                ->map(self::record(...)),
-        );
+        $query = LibraryPolicy::documents($kind)->latest('updated_at')->orderByDesc('id');
+        if ($request->has('id')) {
+            $query->where('id', $request->integer('id'));
+        }
+        if (!$request->has('page')) {
+            return new JsonResponse($query->get()->map(self::record(...)));
+        }
+
+        $page = Resolver::resolveValidator($request->query(), [
+            'page' => 'required|integer|min:1|max:1000000',
+            'starred' => 'sometimes|in:true,false',
+            'templates' => 'sometimes|in:true,false',
+            'search' => 'nullable|string|max:120',
+        ])->validate();
+        if ($request->boolean('templates')) {
+            $query->where('document->template', true);
+        }
+        if ($request->boolean('starred')) {
+            $query->where('document->favourite', true);
+        }
+        $search = Typer::assertString($page['search'] ?? '');
+        if ($search !== '') {
+            $query->whereRaw('instr(lower(document->>\'$.name\'), lower(?)) > 0', [$search]);
+        }
+        $size = 24;
+        $results = $query->offset(($request->integer('page') - 1) * $size)->limit($size + 1)->get();
+
+        return new JsonResponse(['items' => $results->take($size)->map(self::record(...)), 'more' => $size < $results->count()]);
     }
 
     /**

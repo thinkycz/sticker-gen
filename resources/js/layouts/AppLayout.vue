@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { Menu, X } from '@lucide/vue';
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import AppSidebar from '@/components/ui/AppSidebar.vue';
@@ -24,13 +24,15 @@ const { t } = useI18n();
 useBoundLocale();
 
 const mobileNavOpen = ref(false);
+const menu = ref<HTMLButtonElement>();
+const close = ref<HTMLButtonElement>();
+const desktop = window.matchMedia('(min-width: 768px)');
 
 function closeMobileNav(): void {
     mobileNavOpen.value = false;
 }
 
-// Close the drawer only when navigation changes the URL. A same-page store
-// refresh keeps it open; removing a stale store query override closes it.
+// Close the drawer when navigation changes the URL.
 let lastUrl: string = typeof window !== 'undefined' ? window.location.href : '';
 
 const navigateHandler = (): void => {
@@ -44,10 +46,12 @@ const navigateHandler = (): void => {
 let unsubscribeNavigate: (() => void) | null = null;
 
 onMounted(() => {
+    desktop.addEventListener('change', closeMobileNav);
     unsubscribeNavigate = router.on('navigate', navigateHandler);
 });
 
 onUnmounted(() => {
+    desktop.removeEventListener('change', closeMobileNav);
     unsubscribeNavigate?.();
     // Ensure the body scroll lock is removed even if the component is
     // unmounted while the drawer is still open (e.g. Inertia navigation
@@ -63,6 +67,7 @@ watch(mobileNavOpen, (open) => {
         return;
     }
     document.body.classList.toggle('overflow-hidden', open);
+    void nextTick(() => (open ? close : menu).value?.focus());
 });
 
 function onBackdropKeydown(event: KeyboardEvent): void {
@@ -90,11 +95,13 @@ function onBackdropKeydown(event: KeyboardEvent): void {
 
         <!-- Mobile Top Nav -->
         <header
+            :inert="mobileNavOpen"
             class="glass-panel sticky top-0 z-30 flex h-16 w-full items-center justify-between gap-2 border-b border-outline-glass px-4 shadow-sm md:hidden"
         >
             <Brand href="/" />
             <button
                 type="button"
+                ref="menu"
                 @click="mobileNavOpen = true"
                 class="rounded-lg p-2 text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
                 :title="t('nav.menu')"
@@ -113,6 +120,7 @@ function onBackdropKeydown(event: KeyboardEvent): void {
                 id="mobile-nav-drawer"
                 class="fixed inset-0 z-50 flex flex-col bg-surface-container md:hidden"
                 role="dialog"
+                :aria-label="t('nav.menu')"
                 aria-modal="true"
                 @keydown="onBackdropKeydown"
             >
@@ -122,6 +130,7 @@ function onBackdropKeydown(event: KeyboardEvent): void {
                     <Brand href="/" />
                     <button
                         type="button"
+                        ref="close"
                         @click="closeMobileNav"
                         class="rounded-lg p-2 text-on-surface-variant transition hover:bg-surface-container-low hover:text-primary"
                         :title="t('nav.close')"
@@ -137,6 +146,7 @@ function onBackdropKeydown(event: KeyboardEvent): void {
         </Transition>
 
         <main
+            :inert="mobileNavOpen"
             :class="[
                 'flex min-w-0 flex-1 flex-col',
                 props.fullBleed && 'min-h-0 overflow-hidden',

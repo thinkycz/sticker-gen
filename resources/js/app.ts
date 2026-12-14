@@ -10,7 +10,10 @@ import { createAppI18n, isSupportedLocale } from './i18n';
 import type { SharedProps } from './types';
 
 createInertiaApp({
-    title: (title) => (title ? `${title} - Sticker Gen` : 'Sticker Gen'),
+    title: (title) =>
+        title && title !== 'Sticker Gen'
+            ? `${title} - Sticker Gen`
+            : 'Sticker Gen',
     resolve: (name) => {
         const pages = import.meta.glob<DefineComponent>('./pages/**/*.vue');
         const page = pages[`./pages/${name}.vue`];

@@ -31,7 +31,7 @@ const env = {
     AWS_SECRET_ACCESS_KEY: 'unused',
     AWS_DEFAULT_REGION: 'unused',
     E2E_DISABLE_THROTTLE: 'true',
-    PHP_CLI_SERVER_WORKERS: '4',
+    PHP_CLI_SERVER_WORKERS: '10',
 };
 
 for (const path of [

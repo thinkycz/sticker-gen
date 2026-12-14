@@ -200,6 +200,11 @@
         "firstPage": "First page",
         "presetName": "Preset name",
         "pages": "Pages",
-        "total": "Labels"
+        "total": "Labels",
+        "retry": "Retry",
+        "cleanup": "Saved to your account. The local draft could not be removed.",
+        "more": "Show more",
+        "format": "Format",
+        "expired": "Session expired. Log in to the same account in a new tab, then retry."
     }
 }

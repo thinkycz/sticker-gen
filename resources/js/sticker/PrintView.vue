@@ -1,10 +1,21 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue';
+import {
+    provide,
+    ref,
+    computed,
+    nextTick,
+    onMounted,
+    onUnmounted,
+    watch,
+} from 'vue';
 import { ArrowLeft, Printer } from '@lucide/vue';
 import { useI18n } from 'vue-i18n';
 import { slot, outside, type Design } from './model';
 import { paginate, type Row } from './batch';
+import { barcodeCache } from './barcode';
 import Artwork from './Artwork.vue';
+
+provide(barcodeCache, new Map());
 const props = defineProps<{ design: Design; rows: Row[] }>();
 defineEmits<{ close: [] }>();
 const { t } = useI18n(),
@@ -19,7 +30,7 @@ const cut = ref(false),
     dx = ref(0),
     dy = ref(0),
     from = ref(1),
-    to = ref<number>(),
+    to = ref<number | ''>(''),
     copies = ref(1),
     error = ref(''),
     busy = ref(false);
@@ -42,7 +53,7 @@ const chosen = computed(() => {
     if (
         !Number.isInteger(from.value) ||
         from.value < 1 ||
-        (to.value &&
+        (to.value !== '' &&
             (!Number.isInteger(to.value) ||
                 to.value < from.value ||
                 to.value > pages.value.length))
@@ -141,18 +152,25 @@ async function print() {
                     n.getAttribute('href')!,
                 ),
             );
+            const pending = [...sources];
             await Promise.all(
-                [...sources].map(async (src) => {
-                    const img = new Image();
-                    img.src = src;
-                    await img.decode();
-                }),
+                Array.from(
+                    { length: Math.min(pending.length, 8) },
+                    async () => {
+                        while (pending.length) {
+                            const src = pending.pop()!;
+                            const img = new Image();
+                            img.src = src;
+                            await img.decode();
+                        }
+                    },
+                ),
             );
         }
         await new Promise((resolve) =>
             requestAnimationFrame(() => requestAnimationFrame(resolve)),
         );
-        window.print();
+        if (root.value?.isConnected) window.print();
     } catch (e) {
         error.value = t(
             'sg.' +
@@ -173,6 +191,7 @@ async function print() {
         class="flex min-h-0 flex-1 flex-col gap-3 overflow-auto bg-slate-200 p-3 lg:flex-row"
     >
         <div
+            :inert="busy"
             class="panel w-full shrink-0 self-start max-h-[45%] overflow-auto lg:max-h-full lg:w-72"
         >
             <div class="sticky top-0 z-10 flex justify-between gap-2 bg-white">

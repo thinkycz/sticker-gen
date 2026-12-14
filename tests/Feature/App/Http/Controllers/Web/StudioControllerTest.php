@@ -95,3 +95,40 @@ function studioPayload(): array
     $this->assertDatabaseCount('assets', 0);
     $this->assertDatabaseCount('designs', 0);
 });
+
+\test('paged library filters before limiting and isolates literal searches', function (): void {
+    $owner = UserFactory::new()->createOne();
+    $this->be($owner, 'users');
+    $data = \studioPayload();
+    for ($i = 0; $i < 25; ++$i){
+        $data['document']['name'] = $i === 0 ? '100% tea' : '1000 tea';
+        $data['document']['template'] = $i === 0;
+        $this->postJson('/library/designs', $data)->assertCreated();
+    }
+    $this->getJson('/library/designs?page=1')->assertJsonCount(24, 'items')->assertJsonPath('more', true);
+    $this->getJson('/library/designs?page=2')->assertJsonCount(1, 'items')->assertJsonPath('more', false);
+    $this->getJson('/library/designs?page=1&search=100%25')->assertJsonCount(1, 'items');
+    $this->getJson('/library/designs?page=1&starred=true&templates=true')->assertJsonPath('items.0.document.name', '100% tea');
+    $this->getJson('/library/designs?page=0')->assertUnprocessable();
+    $this->be(UserFactory::new()->createOne(), 'users')->getJson('/library/designs?page=1')->assertJsonCount(0, 'items');
+});
+
+\test('version history retains exactly the last twenty snapshots and enforces ownership', function (): void {
+    $this->be(UserFactory::new()->createOne(), 'users');
+    $data = \studioPayload();
+    $id = $this->postJson('/library/designs', $data)->assertCreated()->json('id');
+    for ($i = 1; $i <= 23; ++$i) {
+        $data['document']['name'] = "Revision {$i}";
+        $this->putJson("/library/designs/{$id}", $data + ['revision' => $i])->assertOk();
+    }
+    $this->getJson("/versions/{$id}")->assertOk()->assertJsonCount(20)
+        ->assertJsonPath('0.revision', 23)->assertJsonPath('19.revision', 4);
+    $this->be(UserFactory::new()->createOne(), 'users')->getJson("/versions/{$id}")->assertNotFound();
+});
+
+\test('malformed uploads cannot be served as private images', function (): void {
+    $this->be(UserFactory::new()->createOne(), 'users');
+    $this->postJson('/assets', ['image' => UploadedFile::fake()->createWithContent('logo.png', 'invalid')])->assertUnprocessable();
+    $this->postJson('/assets', ['image' => UploadedFile::fake()->createWithContent('logo.svg', '<svg/>')])->assertUnprocessable();
+    $this->assertDatabaseCount('assets', 0);
+});
