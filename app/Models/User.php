@@ -1,37 +1,92 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
+use App\Http\Resources\UserResource;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+use Illuminate\Support\Carbon;
+use Thinkycz\LaravelCore\Models\BaseUser;
 
-class User extends Authenticatable
+class User extends BaseUser
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable;
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['unit' => 'mm'];
 
     /**
-     * The attributes that are mass assignable.
+     * Explicit mass-assignment allowlist.
+     *
+     * Overrides the permissive `BaseUser::$guarded = ['id']` so only the
+     * columns actually written through `create()`/`update()` are
+     * fillable: `email`, `password`, and `locale`. Sensitive attributes
+     * such as `email_verified_at` and `remember_token` are set through
+     * `forceFill()`/`save()` (bypassing the guard) by their dedicated
+     * methods, so they remain intentionally non-fillable here.
      *
      * @var list<string>
      */
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-    ];
+    protected $fillable = ['email', 'password', 'locale'];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
+     * Email getter.
      */
-    protected $hidden = [
-        'password',
-        'remember_token',
-    ];
+    public function getEmail(): string
+    {
+        return $this->assertString('email');
+    }
+
+    /**
+     * Default measurement preference for a new sheet.
+     */
+    public function getUnit(): string
+    {
+        return $this->assertString('unit');
+    }
+
+    /**
+     * Locale getter.
+     */
+    public function getLocale(): string
+    {
+        return $this->assertString('locale');
+    }
+
+    /**
+     * EmailVerifiedAt getter.
+     */
+    public function getEmailVerifiedAt(): Carbon|null
+    {
+        return $this->assertNullableCarbon('email_verified_at');
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function markEmailAsUnverified(): bool
+    {
+        return $this->forceFill([
+            'email_verified_at' => null,
+        ])->save();
+    }
+
+    /**
+     * Me resource.
+     */
+    public function meResource(): JsonApiResource
+    {
+        return new UserResource($this);
+    }
+
+    /**
+     * VND json:api resource.
+     */
+    public function resource(): JsonApiResource
+    {
+        return $this->meResource();
+    }
 
     /**
      * Get the attributes that should be cast.

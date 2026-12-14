@@ -1,24 +1,16 @@
 <?php
 
+declare(strict_types=1);
+
 use Illuminate\Support\Str;
+use Thinkycz\LaravelCore\Support\Env;
+use Thinkycz\LaravelCore\Support\Resolver;
+
+$app = Resolver::resolveApp();
+$env = Env::inject();
 
 return [
-
-    /*
-    |--------------------------------------------------------------------------
-    | Default Session Driver
-    |--------------------------------------------------------------------------
-    |
-    | This option determines the default session driver that is utilized for
-    | incoming requests. Laravel supports a variety of storage options to
-    | persist session data. Database storage is a great default choice.
-    |
-    | Supported: "file", "cookie", "database", "memcached",
-    |            "redis", "dynamodb", "array"
-    |
-    */
-
-    'driver' => env('SESSION_DRIVER', 'database'),
+    'driver' => $env->appEnvIs(['testing']) && $env->parseNullableString('SESSION_DRIVER') === 'array' ? 'array' : 'database',
 
     /*
     |--------------------------------------------------------------------------
@@ -32,9 +24,9 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => $env->parseNullableInt('SESSION_LIFETIME') ?? 120,
 
-    'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
+    'expire_on_close' => $env->parseNullableBool('SESSION_EXPIRE_ON_CLOSE') ?? false,
 
     /*
     |--------------------------------------------------------------------------
@@ -47,7 +39,7 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    'encrypt' => $env->parseNullableBool('SESSION_ENCRYPT') ?? false,
 
     /*
     |--------------------------------------------------------------------------
@@ -60,20 +52,20 @@ return [
     |
     */
 
-    'files' => storage_path('framework/sessions'),
+    'files' => $app->storagePath('framework/sessions'),
 
     /*
     |--------------------------------------------------------------------------
     | Session Database Connection
     |--------------------------------------------------------------------------
     |
-    | When using the "database" or "redis" session drivers, you may specify a
+    | When using the "database" session drivers, you may specify a
     | connection that should be used to manage these sessions. This should
     | correspond to a connection in your database configuration options.
     |
     */
 
-    'connection' => env('SESSION_CONNECTION'),
+    'connection' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -86,7 +78,7 @@ return [
     |
     */
 
-    'table' => env('SESSION_TABLE', 'sessions'),
+    'table' => 'sessions',
 
     /*
     |--------------------------------------------------------------------------
@@ -97,11 +89,11 @@ return [
     | define the cache store which should be used to store the session data
     | between requests. This must match one of your defined cache stores.
     |
-    | Affects: "dynamodb", "memcached", "redis"
+    | Affects: "apc", "dynamodb", "memcached"
     |
     */
 
-    'store' => env('SESSION_STORE'),
+    'store' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -127,10 +119,7 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    'cookie' => ($env->appEnvIs(['local', 'testing']) ? '' : '__Host-') . Str::slug($env->mustParseString('APP_NAME') . '_' . $env->appEnv() . '_session', '_'),
 
     /*
     |--------------------------------------------------------------------------
@@ -143,7 +132,7 @@ return [
     |
     */
 
-    'path' => env('SESSION_PATH', '/'),
+    'path' => '/',
 
     /*
     |--------------------------------------------------------------------------
@@ -152,11 +141,11 @@ return [
     |
     | This value determines the domain and subdomains the session cookie is
     | available to. By default, the cookie will be available to the root
-    | domain without subdomains. Typically, this shouldn't be changed.
+    | domain and all subdomains. Typically, this shouldn't be changed.
     |
     */
 
-    'domain' => env('SESSION_DOMAIN'),
+    'domain' => null,
 
     /*
     |--------------------------------------------------------------------------
@@ -169,7 +158,7 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => !$env->appEnvIs(['local', 'testing']),
 
     /*
     |--------------------------------------------------------------------------
@@ -182,7 +171,7 @@ return [
     |
     */
 
-    'http_only' => env('SESSION_HTTP_ONLY', true),
+    'http_only' => $env->parseNullableBool('SESSION_HTTP_ONLY') ?? true,
 
     /*
     |--------------------------------------------------------------------------
@@ -199,7 +188,7 @@ return [
     |
     */
 
-    'same_site' => env('SESSION_SAME_SITE', 'lax'),
+    'same_site' => $env->parseNullableString('SESSION_SAME_SITE') ?? 'lax',
 
     /*
     |--------------------------------------------------------------------------
@@ -212,6 +201,5 @@ return [
     |
     */
 
-    'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
-
+    'partitioned' => $env->parseNullableBool('SESSION_PARTITIONED_COOKIE') ?? false,
 ];

@@ -1,1 +1,131 @@
-@import "tailwindcss";
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.ts';
+@source '../**/*.vue';
+
+@theme {
+    --color-primary: #0f766e;
+    --color-primary-container: #115e59;
+    --color-surface-bg: #f8fafc;
+    --color-surface-container: #eef2f6;
+    --color-surface-container-low: #f3f6f9;
+    --color-surface-container-lowest: #ffffff;
+    --color-on-surface: #0f172a;
+    --color-on-surface-variant: #475569;
+    --color-outline-glass: #e2e8f0;
+    --color-error-red: #b91c1c;
+    --color-success: #047857;
+
+    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Hanken Grotesk Variable', system-ui, sans-serif;
+    --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+    * {
+        box-sizing: border-box;
+        border-color: #e4e4e7;
+    }
+
+    body {
+        min-height: 100vh;
+        margin: 0;
+        background: var(--color-surface-bg);
+        color: var(--color-on-surface);
+        font-family: var(--font-sans);
+    }
+
+    button,
+    input,
+    select {
+        font: inherit;
+    }
+}
+
+.glass-panel {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(8px);
+}
+
+@utility scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-on-surface-variant) transparent;
+
+    &::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background-color: var(--color-on-surface-variant);
+        border-radius: 3px;
+    }
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+@layer components {
+    .action,
+    .minor,
+    .tool,
+    .navlink {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-glass bg-white px-3 py-2 text-sm font-semibold text-on-surface transition hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-40;
+    }
+    .action {
+        @apply bg-primary text-white hover:bg-primary-container border-primary;
+    }
+    .tool {
+        @apply shrink-0 rounded-lg p-2 text-xs;
+    }
+    .navlink {
+        @apply justify-start border-transparent bg-transparent font-medium text-on-surface-variant hover:bg-white;
+    }
+    .navlink.active,
+    .tool.active,
+    .minor.active {
+        @apply bg-teal-100 text-primary-container border-teal-200;
+    }
+    .control {
+        @apply min-w-0 w-full rounded-lg border border-outline-glass bg-white px-2.5 py-2 text-sm font-normal text-on-surface;
+    }
+    .field {
+        @apply flex min-w-0 flex-col gap-1 text-xs font-medium text-on-surface-variant;
+    }
+    .panel {
+        @apply flex flex-col gap-4 rounded-2xl border border-outline-glass bg-white p-4;
+    }
+    .heading {
+        @apply font-heading text-base font-bold tracking-tight;
+    }
+    .studio-dots {
+        background-image: radial-gradient(#94a3b866 1px, transparent 1px);
+        background-size: 18px 18px;
+    }
+}
+:focus-visible {
+    outline: 2px solid #0f766e;
+    outline-offset: 2px;
+}
+button:not(:disabled),
+select {
+    cursor: pointer;
+}
+input {
+    accent-color: var(--color-primary);
+}
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::after,
+    *::before {
+        transition: none !important;
+        animation: none !important;
+    }
+}

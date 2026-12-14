@@ -1,59 +1,55 @@
 <?php
 
-use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\StickerSheetController;
-use App\Http\Controllers\SheetConfigController;
-use App\Http\Controllers\LanguageController;
-use Illuminate\Foundation\Application;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Route;
+declare(strict_types=1);
+
+use App\Http\Controllers\Web\Auth\LoginController;
+use App\Http\Controllers\Web\Auth\LogoutController;
+use App\Http\Controllers\Web\Auth\RegisterController;
+use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\Settings\SettingsController;
+use App\Http\Controllers\Web\StudioController;
+use App\Http\Middleware\EnsureInertiaUserIsAuthenticated;
+use App\Models\User;
+use Illuminate\Routing\Router;
 use Inertia\Inertia;
+use Thinkycz\LaravelCore\Support\Resolver;
 
-Route::get('/', function () {
-    if (Auth::check()) {
-        return redirect()->route('dashboard');
-    }
+$routes = Resolver::resolveRouteRegistrar();
+$routes->get(
+    '/',
+    static fn() => User::auth() instanceof User
+        ? Resolver::resolveRedirector()->to('/dashboard')
+        : Inertia::render('Welcome'),
+);
+$routes->get('studio', [StudioController::class, 'edit']);
+foreach (['templates', 'presets', 'terms-of-service', 'privacy-policy'] as $page) {
+    $routes->get($page, static fn() => Inertia::render('Dashboard', ['section' => $page]));
+}
+Resolver::resolveRouteRegistrar()
+    ->middleware('guest:users')
+    ->group(static function (Router $router): void {
+        $router->get('login', [LoginController::class, 'create']);
+        $router->post('login', [LoginController::class, 'store']);
+        $router->get('register', [RegisterController::class, 'create']);
+        $router->post('register', [RegisterController::class, 'store']);
+    });
 
-    return Inertia::render('Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
-        'laravelVersion' => Application::VERSION,
-        'phpVersion' => PHP_VERSION,
-    ]);
-});
+Resolver::resolveRouteRegistrar()
+    ->middleware(EnsureInertiaUserIsAuthenticated::class)
+    ->group(static function (Router $router): void {
+        $router->post('logout', LogoutController::class);
+        $router->get('dashboard', DashboardController::class);
+        $router->get('settings', [SettingsController::class, 'edit']);
+        $router->post('settings/profile', [SettingsController::class, 'updateProfile']);
+        $router->delete('settings', [SettingsController::class, 'destroy'])->middleware('throttle:5,1');
+        $router->post('settings/password', [SettingsController::class, 'updatePassword']);
 
-Route::get('/privacy-policy', function () {
-    return Inertia::render('PrivacyPolicy');
-})->name('privacy-policy');
-
-Route::get('/terms-of-service', function () {
-    return Inertia::render('TermsOfService');
-})->name('terms-of-service');
-
-Route::post('/language', [LanguageController::class, 'switch'])->name('language.switch');
-
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('/dashboard', [StickerSheetController::class, 'index'])->name('dashboard');
-
-    Route::get('/setup', [StickerSheetController::class, 'create'])->name('setup');
-    Route::post('/setup', [StickerSheetController::class, 'store'])->name('setup.store');
-    Route::get('/setup/{sheet}/edit', [StickerSheetController::class, 'edit'])->name('setup.edit');
-    Route::put('/setup/{sheet}', [StickerSheetController::class, 'updateSetup'])->name('setup.update');
-
-    Route::get('/designer/{sheet}', [StickerSheetController::class, 'show'])->name('designer');
-    Route::post('/designer/{sheet}', [StickerSheetController::class, 'update'])->name('designer.update');
-    Route::delete('/designer/{sheet}', [StickerSheetController::class, 'destroy'])->name('designer.destroy');
-    Route::post('/designer/{sheet}/duplicate', [StickerSheetController::class, 'duplicate'])->name('designer.duplicate');
-    Route::get('/designer/{sheet}/preview', [StickerSheetController::class, 'preview'])->name('designer.preview');
-
-    Route::post('/configs', [SheetConfigController::class, 'store'])->name('configs.store');
-    Route::delete('/configs/{config}', [SheetConfigController::class, 'destroy'])->name('configs.destroy');
-});
-
-Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-});
-
-require __DIR__.'/auth.php';
+        $router->get('studio/{id}', [StudioController::class, 'edit'])->whereNumber('id');
+        $router->get('versions/{id}', [StudioController::class, 'versions'])->whereNumber('id');
+        $router->get('library/{kind}', [StudioController::class, 'index']);
+        $router->post('library/{kind}', [StudioController::class, 'save']);
+        $router->put('library/{kind}/{id}', [StudioController::class, 'save'])->whereNumber('id');
+        $router->delete('library/{kind}/{id}', [StudioController::class, 'destroy'])->whereNumber('id');
+        $router->post('assets', [StudioController::class, 'upload'])->middleware('throttle:30,1');
+        $router->get('assets/{id}', [StudioController::class, 'asset'])->whereNumber('id');
+    });

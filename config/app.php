@@ -1,7 +1,13 @@
 <?php
 
-return [
+declare(strict_types=1);
 
+use Thinkycz\LaravelCore\Support\Env;
+use Thinkycz\LaravelCore\Support\Typer;
+
+$env = Env::inject();
+
+return [
     /*
     |--------------------------------------------------------------------------
     | Application Name
@@ -13,7 +19,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => $env->mustParseString('APP_NAME'),
 
     /*
     |--------------------------------------------------------------------------
@@ -26,7 +32,7 @@ return [
     |
     */
 
-    'env' => env('APP_ENV', 'production'),
+    'env' => Typer::assertIn($env->appEnv(), ['testing', 'local', 'development', 'staging', 'production']),
 
     /*
     |--------------------------------------------------------------------------
@@ -39,7 +45,7 @@ return [
     |
     */
 
-    'debug' => (bool) env('APP_DEBUG', false),
+    'debug' => $env->appEnvIs(['local', 'testing']),
 
     /*
     |--------------------------------------------------------------------------
@@ -52,7 +58,7 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'http://localhost'),
+    'url' => $env->mustParseString('APP_URL'),
 
     /*
     |--------------------------------------------------------------------------
@@ -69,6 +75,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Scheduler Timezone
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the default timezone for your scheduler, which
+    | will be used by CRON to run tasks in specific time in specific timezone.
+    |
+    */
+
+    'schedule_timezone' => 'Europe/Prague',
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
     |
@@ -78,11 +96,13 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => 'cs',
 
-    'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
+    'locales' => ['en', 'cs', 'vi'],
 
-    'faker_locale' => env('APP_FAKER_LOCALE', 'en_US'),
+    'fallback_locale' => 'en',
+
+    'faker_locale' => 'en_US',
 
     /*
     |--------------------------------------------------------------------------
@@ -97,11 +117,13 @@ return [
 
     'cipher' => 'AES-256-CBC',
 
-    'key' => env('APP_KEY'),
+    'key' => $env->mustParseString('APP_KEY'),
 
     'previous_keys' => [
-        ...array_filter(
-            explode(',', (string) env('APP_PREVIOUS_KEYS', ''))
+        ...\array_filter(
+            \explode(',', $env->parseNullableString('APP_PREVIOUS_KEYS') ?? ''),
+            static fn(mixed $value): bool => $value !== '',
+            \ARRAY_FILTER_USE_BOTH,
         ),
     ],
 
@@ -119,8 +141,23 @@ return [
     */
 
     'maintenance' => [
-        'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
-        'store' => env('APP_MAINTENANCE_STORE', 'database'),
+        'driver' => $env->parseNullableString('APP_MAINTENANCE_DRIVER') ?? 'file',
+        'store' => $env->parseNullableString('APP_MAINTENANCE_STORE') ?? 'database',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | End-to-end testing flags
+    |--------------------------------------------------------------------------
+    |
+    | Toggles consumed by the application during end-to-end (Playwright)
+    | runs. Reading through Config::inject() rather than Env::inject() keeps
+    | the values stable across `php artisan config:cache` and the
+    | configuration:clear/migrate:fresh sequence the e2e harness runs.
+    |
+    */
+
+    'e2e' => [
+        'disable_throttle' => $env->parseNullableBool('E2E_DISABLE_THROTTLE') ?? false,
+    ],
 ];

@@ -1,20 +1,24 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Thinkycz\LaravelCore\Support\Config;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
     /**
      * The current password being used by the factory.
      */
-    protected static ?string $password;
+    public static string|null $password = null;
 
     /**
      * Define the model's default state.
@@ -24,11 +28,11 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make('password'),
+            'email' => $this->faker->unique()->safeEmail(),
+            'email_verified_at' => Carbon::now(),
+            'password' => static::$password ??= 'password',
             'remember_token' => Str::random(10),
+            'locale' => Config::inject()->assertString('app.locale'),
         ];
     }
 
@@ -37,8 +41,21 @@ class UserFactory extends Factory
      */
     public function unverified(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state([
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * Create model with password filled.
+     *
+     * Stores the plaintext password so the model's `hashed` cast
+     * performs the single bcrypt pass. Pre-hashing here would let the
+     * cast re-hash the already-hashed value, producing an unusable
+     * credential.
+     */
+    public function password(string|null $password = null): static
+    {
+        return $this->set('password', $password ?? static::$password ?? 'password');
     }
 }

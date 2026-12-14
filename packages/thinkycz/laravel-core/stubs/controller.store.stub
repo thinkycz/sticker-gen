@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace {{ namespace }};
+
+use App\Http\Validation\{{ model }}Validity;
+use {{ namespacedModel }};
+use App\Models\User;
+use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Thinkycz\LaravelCore\Http\ApiFormRequest;
+use Thinkycz\LaravelCore\Routing\AutomaticController;
+use Thinkycz\LaravelCore\Support\Parser;
+
+class {{ class }} extends AutomaticController
+{
+    /**
+     * Handle the incoming request.
+     */
+    public function __invoke(ApiFormRequest $request): SymfonyResponse
+    {
+        $auth = $this->authorize($request);
+
+        $validated = $this->validate($request);
+
+        $model = {{ model }}::create([
+            'title' => $validated->mustParseString('title'),
+            'user_id' => $auth->getKey(),
+        ]);
+
+        return (new JsonApiResource($model))->response();
+    }
+
+    /**
+     * Authorize the incoming request.
+     */
+    protected function authorize(ApiFormRequest $request): User
+    {
+        return User::mustAuth();
+    }
+
+    /**
+     * Validate the incoming request.
+     */
+    protected function validate(ApiFormRequest $request): Parser
+    {
+        $validity = {{ model }}Validity::inject();
+
+        return $request->builder()
+            ->rules([
+                'title' => $validity->title()->required(),
+            ])
+            ->jsonApi()
+            ->validate();
+    }
+}

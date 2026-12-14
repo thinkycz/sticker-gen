@@ -1,0 +1,30 @@
+includes:
+    - ./vendor/phpstan/phpstan/conf/bleedingEdge.neon
+    - ./vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+    - ./vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
+    - ./vendor/spaze/phpstan-disallowed-calls/disallowed-insecure-calls.neon
+    - ./vendor/spaze/phpstan-disallowed-calls/disallowed-loose-calls.neon
+
+parameters:
+  level: max
+  checkMissingCallableSignature: true
+  checkTooWideReturnTypesInProtectedAndPublicMethods: true
+  checkUninitializedProperties: true
+  reportAlwaysTrueInLastCondition: true
+  checkBenevolentUnionTypes: true
+  treatPhpDocTypesAsCertain: true
+  strictRules:
+    # Larastan models Eloquent's magic fluent builder calls through method
+    # reflections that PHPStan strict-rules sees as static. Keep the rest of
+    # strict-rules active, but do not report normal `$query->where()` /
+    # `$query->forUser()` builder chains as dynamic static calls.
+    dynamicCallOnStaticMethod: false
+  paths:
+    - ./app
+    - ./config
+    - ./database
+    - ./resources
+    - ./packages
+    - ./routes
+  excludePaths:
+    - ./tests

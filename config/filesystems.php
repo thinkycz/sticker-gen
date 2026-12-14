@@ -1,7 +1,15 @@
 <?php
 
-return [
+declare(strict_types=1);
 
+use App\Enums\FilesystemDiskEnum;
+use Thinkycz\LaravelCore\Support\Env;
+use Thinkycz\LaravelCore\Support\Resolver;
+
+$app = Resolver::resolveApp();
+$env = Env::inject();
+
+return [
     /*
     |--------------------------------------------------------------------------
     | Default Filesystem Disk
@@ -13,7 +21,7 @@ return [
     |
     */
 
-    'default' => env('FILESYSTEM_DISK', 'local'),
+    'default' => FilesystemDiskEnum::Local->value,
 
     /*
     |--------------------------------------------------------------------------
@@ -29,37 +37,28 @@ return [
     */
 
     'disks' => [
-
-        'local' => [
+        FilesystemDiskEnum::Local->value => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
-            'serve' => true,
-            'throw' => false,
-            'report' => false,
+            'root' => $app->storagePath('app'),
+            'throw' => true,
         ],
 
-        'public' => [
+        FilesystemDiskEnum::Public->value => [
             'driver' => 'local',
-            'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            'root' => $app->storagePath('app/public'),
+            'url' => $env->mustParseString('APP_URL') . '/storage',
             'visibility' => 'public',
             'throw' => false,
-            'report' => false,
         ],
 
-        's3' => [
-            'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+        FilesystemDiskEnum::Private->value => [
+            'driver' => 'local',
+            'root' => $app->storagePath('app/private'),
+            'url' => $env->mustParseString('APP_URL') . '/private-storage',
+            'visibility' => 'private',
+            'serve' => true,
             'throw' => false,
-            'report' => false,
         ],
-
     ],
 
     /*
@@ -74,7 +73,6 @@ return [
     */
 
     'links' => [
-        public_path('storage') => storage_path('app/public'),
+        $app->publicPath('storage') => $app->storagePath('app/public'),
     ],
-
 ];
